@@ -348,4 +348,163 @@ export default function PaginaDocente() {
                 style={{ width: '100%' }}
               />
             </div>
-            {erroreLogin && <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#dc2626
+            {erroreLogin && <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#dc2626' }}>{erroreLogin}</p>}
+            <button type="submit" className="btn btn-dark" style={{ width: '100%' }}>
+              Accedi
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  const occupati = righe.filter((r) => r.stato === 'occupato').length;
+  const bloccati = righe.filter((r) => r.stato === 'bloccato').length;
+  const liberi = righe.filter((r) => r.stato === 'libero').length;
+
+  return (
+    <main className="page-wrap">
+      <header className="hero-card">
+        <div>
+          <span className="hero-badge">Pannello Docente</span>
+          <h1 className="hero-title">Riepilogo Colloqui — 18 Dicembre</h1>
+          <p className="hero-sub">
+            Prenotati: <strong>{occupati}</strong> · Bloccati: <strong>{bloccati}</strong> · Liberi:{' '}
+            <strong>{liberi}</strong> · Totale: <strong>{righe.length}</strong>
+          </p>
+        </div>
+
+        <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button type="button" onClick={caricaTabellaDocente} className="btn btn-ghost">
+            Aggiorna
+          </button>
+          <button type="button" onClick={esportaCSV} className="btn btn-blue">
+            Esporta CSV
+          </button>
+          <button type="button" onClick={() => window.print()} className="btn btn-green">
+            Stampa / Salva PDF
+          </button>
+          <button type="button" onClick={handleLogout} className="btn btn-danger-outline">
+            Esci
+          </button>
+        </div>
+      </header>
+
+      {messaggio && (
+        <div className={`alert ${messaggio.tipo === 'ok' ? 'alert-ok' : 'alert-err'}`}>
+          {messaggio.testo}
+        </div>
+      )}
+
+      {caricamentoDati ? (
+        <p className="card-desc">Caricamento elenco...</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="doc-table">
+            <thead>
+              <tr>
+                <th>Orario</th>
+                <th>Stato</th>
+                <th>Cognome e Nome</th>
+                <th>Codice</th>
+                <th className="no-print" style={{ textAlign: 'right' }}>Azione</th>
+              </tr>
+            </thead>
+            <tbody>
+              {righe.map((r) => {
+                const isBusyRow = azioneInCorsoId === r.slot_id;
+                const isEditingBlock = slotDaBloccareId === r.slot_id && r.stato === 'libero';
+
+                return (
+                  <tr key={r.slot_id}>
+                    <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>
+                      {formatOra(r.inizio)} – {formatOra(r.fine)}
+                    </td>
+                    <td>{renderStatoPill(r.stato)}</td>
+                    <td style={{ fontWeight: 600 }}>
+                      {isEditingBlock ? (
+                        <input
+                          type="text"
+                          value={cognomeNomeBlocco}
+                          onChange={(e) => setCognomeNomeBlocco(e.target.value)}
+                          placeholder="Cognome e Nome genitore (opzionale)"
+                          className="input-field"
+                          style={{ padding: '7px 10px', fontSize: 13, width: '100%', minWidth: 210 }}
+                          autoFocus
+                        />
+                      ) : (
+                        r.nome_cognome || '—'
+                      )}
+                    </td>
+                    <td style={{ fontFamily: 'monospace', fontSize: 13, color: '#64748b' }}>
+                      {r.codice_accesso || '—'}
+                    </td>
+                    <td className="no-print" style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {r.stato === 'libero' && !isEditingBlock && (
+                          <button
+                            type="button"
+                            disabled={isBusyRow}
+                            onClick={() => apriFormBlocco(r)}
+                            className="btn btn-ghost"
+                            style={{ padding: '6px 12px', fontSize: 12 }}
+                          >
+                            Blocca slot
+                          </button>
+                        )}
+                        {isEditingBlock && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isBusyRow}
+                              onClick={() => handleConfermaBloccaSlot(r)}
+                              className="btn btn-green"
+                              style={{ padding: '6px 12px', fontSize: 12 }}
+                            >
+                              {isBusyRow ? 'Salvataggio...' : 'Conferma blocco'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusyRow}
+                              onClick={annullaFormBlocco}
+                              className="btn btn-ghost"
+                              style={{ padding: '6px 12px', fontSize: 12 }}
+                            >
+                              Annulla
+                            </button>
+                          </>
+                        )}
+                        {r.stato === 'bloccato' && (
+                          <button
+                            type="button"
+                            disabled={isBusyRow}
+                            onClick={() => handleSbloccaSlot(r)}
+                            className="btn btn-blue"
+                            style={{ padding: '6px 12px', fontSize: 12 }}
+                          >
+                            Sblocca slot
+                          </button>
+                        )}
+                        {r.stato === 'occupato' && (
+                          <button
+                            type="button"
+                            disabled={isBusyRow}
+                            onClick={() => handleLiberaSlot(r)}
+                            className="btn btn-danger-outline"
+                            style={{ padding: '6px 12px', fontSize: 12 }}
+                          >
+                            Libera slot
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </main>
+  );
+}

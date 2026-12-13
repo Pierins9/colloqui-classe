@@ -5,15 +5,26 @@ import Link from 'next/link';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, formatOra } from '@/lib/supabase';
 
+type StatoSlot = 'libero' | 'occupato' | 'bloccato';
+
 type RigaDocente = {
   slot_id: string;
   inizio: string;
   fine: string;
-  stato: 'libero' | 'occupato' | 'bloccato';
+  stato: StatoSlot;
   prenotazione_id: string | null;
   nome_cognome: string | null;
   codice_accesso: string | null;
 };
+
+function generaCodiceLocale(): string {
+  const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += alfabeto[Math.floor(Math.random() * alfabeto.length)];
+  }
+  return out;
+}
 
 export default function PaginaDocente() {
   const [session, setSession] = useState<Session | null>(null);
@@ -24,6 +35,12 @@ export default function PaginaDocente() {
 
   const [righe, setRighe] = useState<RigaDocente[]>([]);
   const [caricamentoDati, setCaricamentoDati] = useState(false);
+  const [azioneInCorsoId, setAzioneInCorsoId] = useState<string | null>(null);
+  const [messaggio, setMessaggio] = useState<{ tipo: 'ok' | 'err'; testo: string } | null>(null);
+
+  // Stato per blocco slot con Cognome e Nome opzionale
+  const [slotDaBloccareId, setSlotDaBloccareId] = useState<string | null>(null);
+  const [cognomeNomeBlocco, setCognomeNomeBlocco] = useState('');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -66,7 +83,7 @@ export default function PaginaDocente() {
           slot_id: s.id,
           inizio: s.inizio,
           fine: s.fine,
-          stato: s.stato,
+          stato: s.stato as StatoSlot,
           prenotazione_id: p?.id ?? null,
           nome_cognome: p?.nome_cognome ?? null,
           codice_accesso: p?.codice_accesso ?? null,
@@ -98,16 +115,181 @@ export default function PaginaDocente() {
     await supabase.auth.signOut();
   }
 
-  async function handleLiberaSlot(riga: RigaDocente) {
-    if (riga.prenotazione_id) {
-      await supabase.from('prenotazioni').delete().eq('id', riga.prenotazione_id);
+  function apriFormBlocco(riga: RigaDocente) {
+    setMessaggio(null);
+    setSlotDaBloccareId(riga.slot_id);
+    setCognomeNomeBlocco(riga.nome_cognome || '');
+  }
+
+  function annullaFormBlocco() {
+    setSlotDaBloccareId(null);
+    setCognomeNomeBlocco('');
+  }
+
+  async function handleConfermaBloccaSlot(riga: RigaDocente) {
+    if (riga.stato !== 'libero') return;
+    setAzioneInCorsoId(riga.slot_id);
+    setMessaggio(null);
+
+    const nominativo = cognomeNomeBlocco.trim();
+
+    if (nominativo.length > 0 && nominativo.length < 3) {
+      setAzioneInCorsoId(null);
+      setMessaggio({
+        tipo: 'err',
+        testo: 'Inserisci almeno 3 caratteri per Cognome e Nome oppure lascia il campo vuoto.',
+      });
+      return;
     }
-    await supabase.from('slot_colloqui').update({ stato: 'libero' }).eq('id', riga.slot_id);
-    caricaTabellaDocente();
+
+    const { error: errUpd } = await supabase
+      .from('slot_colloqui')
+      .update({ stato: 'bloccato' })
+      .eq('id', riga.slot_id)
+      .eq('stato', 'libero');
+
+    if (errUpd) {
+      setAzioneInCorsoId(null);
+      setMessaggio({ tipo: 'err', testo: 'Impossibile bloccare lo slot.' });
+      return;
+    }
+
+    if (nominativo.length >= 3) {
+      let inserita = false;
+      for (let tentativo = 0; tentativo < 5; tentativo++) {
+        const codice = generaCodiceLocale();
+        const { error: errIns } = await supabase.from('prenotazioni').insert({
+          slot_id: riga.slot_id,
+          nome_cognome: nominativo,
+          codice_accesso: codice,
+        });
+
+        if (!errIns) {
+          inserita = true;
+          break;
+        }
+      }
+
+      if (!inserita) {
+        setAzioneInCorsoId(null);
+        setMessaggio({
+          tipo: 'err',
+          testo: 'Slot bloccato, ma non è stato possibile salvare il nominativo.',
+        });
+        await caricaTabellaDocente();
+        return;
+      }
+    }
+
+    setAzioneInCorsoId(null);
+    setSlotDaBloccareId(null);
+    setCognomeNomeBlocco('');
+    setMessaggio({
+      tipo: 'ok',
+      testo: nominativo
+        ? `Slot ${formatOra(riga.inizio)} – ${formatOra(riga.fine)} bloccato per ${nominativo}.`
+        : `Slot ${formatOra(riga.inizio)} – ${formatOra(riga.fine)} bloccato.`,
+    });
+    await caricaTabellaDocente();
+  }
+
+  async function handleSbloccaSlot(riga: RigaDocente) {
+    if (riga.stato !== 'bloccato') return;
+    setAzioneInCorsoId(riga.slot_id);
+    setMessaggio(null);
+
+    if (riga.prenotazione_id) {
+      const { error: errDel } = await supabase
+        .from('prenotazioni')
+        .delete()
+        .eq('id', riga.prenotazione_id);
+
+      if (errDel) {
+        setAzioneInCorsoId(null);
+        setMessaggio({ tipo: 'err', testo: 'Impossibile rimuovere il nominativo associato.' });
+        return;
+      }
+    }
+
+    const { error: errUpd } = await supabase
+      .from('slot_colloqui')
+      .update({ stato: 'libero' })
+      .eq('id', riga.slot_id)
+      .eq('stato', 'bloccato');
+
+    setAzioneInCorsoId(null);
+
+    if (errUpd) {
+      setMessaggio({ tipo: 'err', testo: 'Impossibile sbloccare lo slot.' });
+      return;
+    }
+
+    if (slotDaBloccareId === riga.slot_id) {
+      annullaFormBlocco();
+    }
+
+    setMessaggio({
+      tipo: 'ok',
+      testo: `Slot ${formatOra(riga.inizio)} – ${formatOra(riga.fine)} riportato a libero.`,
+    });
+    await caricaTabellaDocente();
+  }
+
+  async function handleLiberaSlot(riga: RigaDocente) {
+    setAzioneInCorsoId(riga.slot_id);
+    setMessaggio(null);
+
+    if (riga.prenotazione_id) {
+      const { error: errDel } = await supabase
+        .from('prenotazioni')
+        .delete()
+        .eq('id', riga.prenotazione_id);
+
+      if (errDel) {
+        setAzioneInCorsoId(null);
+        setMessaggio({ tipo: 'err', testo: 'Impossibile rimuovere la prenotazione associata.' });
+        return;
+      }
+    }
+
+    const { error: errUpd } = await supabase
+      .from('slot_colloqui')
+      .update({ stato: 'libero' })
+      .eq('id', riga.slot_id);
+
+    setAzioneInCorsoId(null);
+
+    if (errUpd) {
+      setMessaggio({ tipo: 'err', testo: 'Impossibile liberare lo slot.' });
+      return;
+    }
+
+    setMessaggio({
+      tipo: 'ok',
+      testo: `Slot ${formatOra(riga.inizio)} – ${formatOra(riga.fine)} liberato.`,
+    });
+    await caricaTabellaDocente();
+  }
+
+  function renderStatoPill(stato: StatoSlot) {
+    if (stato === 'libero') {
+      return <span className="status-pill status-free">Libero</span>;
+    }
+    if (stato === 'bloccato') {
+      return (
+        <span
+          className="status-pill"
+          style={{ background: '#fef3c7', color: '#92400e' }}
+        >
+          Bloccato
+        </span>
+      );
+    }
+    return <span className="status-pill status-busy">Occupato</span>;
   }
 
   function esportaCSV() {
-    const intestazioni = ['Orario', 'Stato', 'Nome e Cognome', 'Codice'];
+    const intestazioni = ['Orario', 'Stato', 'Cognome e Nome', 'Codice'];
     const linee = righe.map((r) => [
       `"${formatOra(r.inizio)} - ${formatOra(r.fine)}"`,
       `"${r.stato}"`,
@@ -166,96 +348,4 @@ export default function PaginaDocente() {
                 style={{ width: '100%' }}
               />
             </div>
-            {erroreLogin && <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#dc2626' }}>{erroreLogin}</p>}
-            <button type="submit" className="btn btn-dark" style={{ width: '100%' }}>
-              Accedi
-            </button>
-          </form>
-        </div>
-      </main>
-    );
-  }
-
-  const occupati = righe.filter((r) => r.stato === 'occupato').length;
-  const liberi = righe.filter((r) => r.stato === 'libero').length;
-
-  return (
-    <main className="page-wrap">
-      <header className="hero-card">
-        <div>
-          <span className="hero-badge">Pannello Docente</span>
-          <h1 className="hero-title">Riepilogo Colloqui — 18 Dicembre</h1>
-          <p className="hero-sub">
-            Prenotati: <strong>{occupati}</strong> · Liberi: <strong>{liberi}</strong> · Totale:{' '}
-            <strong>{righe.length}</strong>
-          </p>
-        </div>
-
-        <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <button type="button" onClick={caricaTabellaDocente} className="btn btn-ghost">
-            Aggiorna
-          </button>
-          <button type="button" onClick={esportaCSV} className="btn btn-blue">
-            Esporta CSV
-          </button>
-          <button type="button" onClick={() => window.print()} className="btn btn-green">
-            Stampa / Salva PDF
-          </button>
-          <button type="button" onClick={handleLogout} className="btn btn-danger-outline">
-            Esci
-          </button>
-        </div>
-      </header>
-
-      {caricamentoDati ? (
-        <p className="card-desc">Caricamento elenco...</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="doc-table">
-            <thead>
-              <tr>
-                <th>Orario</th>
-                <th>Stato</th>
-                <th>Genitore</th>
-                <th>Codice</th>
-                <th className="no-print" style={{ textAlign: 'right' }}>Azione</th>
-              </tr>
-            </thead>
-            <tbody>
-              {righe.map((r) => (
-                <tr key={r.slot_id}>
-                  <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>
-                    {formatOra(r.inizio)} – {formatOra(r.fine)}
-                  </td>
-                  <td>
-                    {r.stato === 'libero' ? (
-                      <span className="status-pill status-free">Libero</span>
-                    ) : (
-                      <span className="status-pill status-busy">Occupato</span>
-                    )}
-                  </td>
-                  <td style={{ fontWeight: 600 }}>{r.nome_cognome || '—'}</td>
-                  <td style={{ fontFamily: 'monospace', fontSize: 13, color: '#64748b' }}>
-                    {r.codice_accesso || '—'}
-                  </td>
-                  <td className="no-print" style={{ textAlign: 'right' }}>
-                    {r.stato !== 'libero' && (
-                      <button
-                        type="button"
-                        onClick={() => handleLiberaSlot(r)}
-                        className="btn btn-ghost"
-                        style={{ padding: '6px 12px', fontSize: 12 }}
-                      >
-                        Libera slot
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </main>
-  );
-}
+            {erroreLogin && <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#dc2626

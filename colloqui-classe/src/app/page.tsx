@@ -457,6 +457,3 @@ export default function PaginaGenitori() {
     </main>
   );
 }
-    </main>
-  );
-}

@@ -8,7 +8,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'Colloqui generali 2D - prof.sse Musmeci (italiano), Noci (tecnologia), Gandola (musica) — Venerdì 18 Dicembre',
+  title: 'Colloqui Generali — Venerdì 18 Dicembre',
   description: 'Prenotazione colloqui di classe (16:00 - 19:30, slot da 10 minuti).',
 };
 

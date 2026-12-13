@@ -128,49 +128,46 @@ export default function PaginaDocente() {
   }
 
   if (authLoading) {
-    return <main className="mx-auto max-w-4xl px-4 py-8 text-sm">Verifica sessione...</main>;
+    return <main className="page-wrap">Verifica sessione...</main>;
   }
 
   if (!session) {
     return (
-      <main className="mx-auto max-w-md px-4 py-12">
-        <div className="mb-4">
-          <Link href="/" className="text-sm text-stone-600 hover:underline">
+      <main className="page-wrap" style={{ maxWidth: 460 }}>
+        <div style={{ marginBottom: 16 }}>
+          <Link href="/" style={{ fontSize: 14, fontWeight: 600, color: '#334155', textDecoration: 'none' }}>
             ← Torna alla pagina genitori
           </Link>
         </div>
-        <div className="rounded-lg border border-stone-200 bg-white p-6">
-          <h1 className="text-xl font-bold">Area Docente</h1>
-          <p className="mt-1 text-xs text-stone-500">
-            Accedi con email e password configurate su Supabase Auth.
-          </p>
+        <div className="card">
+          <h1 className="card-title" style={{ fontSize: 22 }}>Area Docente</h1>
+          <p className="card-desc">Accedi con le tue credenziali docente.</p>
 
-          <form onSubmit={handleLogin} className="mt-4 space-y-3">
+          <form onSubmit={handleLogin} style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Email</label>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Email</label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded border border-stone-300 px-3 py-2 text-sm"
+                className="input-field"
+                style={{ width: '100%' }}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Password</label>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Password</label>
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded border border-stone-300 px-3 py-2 text-sm"
+                className="input-field"
+                style={{ width: '100%' }}
               />
             </div>
-            {erroreLogin && <p className="text-xs font-medium text-red-600">{erroreLogin}</p>}
-            <button
-              type="submit"
-              className="w-full rounded bg-stone-900 py-2 text-sm font-semibold text-white hover:bg-stone-800"
-            >
+            {erroreLogin && <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: '#dc2626' }}>{erroreLogin}</p>}
+            <button type="submit" className="btn btn-dark" style={{ width: '100%' }}>
               Accedi
             </button>
           </form>
@@ -183,89 +180,71 @@ export default function PaginaDocente() {
   const liberi = righe.filter((r) => r.stato === 'libero').length;
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-4">
+    <main className="page-wrap">
+      <header className="hero-card">
         <div>
-          <h1 className="text-2xl font-bold">Riepilogo Colloqui — Venerdì 18 Dicembre</h1>
-          <p className="text-sm text-stone-600">
+          <span className="hero-badge">Pannello Docente</span>
+          <h1 className="hero-title">Riepilogo Colloqui — 18 Dicembre</h1>
+          <p className="hero-sub">
             Prenotati: <strong>{occupati}</strong> · Liberi: <strong>{liberi}</strong> · Totale:{' '}
             <strong>{righe.length}</strong>
           </p>
         </div>
 
-        <div className="no-print flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={caricaTabellaDocente}
-            className="rounded border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100"
-          >
+        <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button type="button" onClick={caricaTabellaDocente} className="btn btn-ghost">
             Aggiorna
           </button>
-          <button
-            type="button"
-            onClick={esportaCSV}
-            className="rounded bg-stone-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-stone-700"
-          >
+          <button type="button" onClick={esportaCSV} className="btn btn-blue">
             Esporta CSV
           </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800"
-          >
+          <button type="button" onClick={() => window.print()} className="btn btn-green">
             Stampa / Salva PDF
           </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded border border-stone-300 px-3 py-1.5 text-sm text-stone-600 hover:bg-stone-100"
-          >
+          <button type="button" onClick={handleLogout} className="btn btn-danger-outline">
             Esci
           </button>
         </div>
       </header>
 
       {caricamentoDati ? (
-        <p className="text-sm text-stone-500">Caricamento elenco...</p>
+        <p className="card-desc">Caricamento elenco...</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
-          <table className="w-full border-collapse text-left text-sm">
+        <div className="table-wrap">
+          <table className="doc-table">
             <thead>
-              <tr className="border-b border-stone-200 bg-stone-100 text-xs uppercase text-stone-600">
-                <th className="px-4 py-3">Orario</th>
-                <th className="px-4 py-3">Stato</th>
-                <th className="px-4 py-3">Genitore</th>
-                <th className="px-4 py-3">Codice</th>
-                <th className="no-print px-4 py-3 text-right">Azione</th>
+              <tr>
+                <th>Orario</th>
+                <th>Stato</th>
+                <th>Genitore</th>
+                <th>Codice</th>
+                <th className="no-print" style={{ textAlign: 'right' }}>Azione</th>
               </tr>
             </thead>
             <tbody>
               {righe.map((r) => (
-                <tr key={r.slot_id} className="border-b border-stone-100 last:border-none">
-                  <td className="px-4 py-2.5 font-mono font-semibold">
+                <tr key={r.slot_id}>
+                  <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>
                     {formatOra(r.inizio)} – {formatOra(r.fine)}
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td>
                     {r.stato === 'libero' ? (
-                      <span className="inline-block rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                        Libero
-                      </span>
+                      <span className="status-pill status-free">Libero</span>
                     ) : (
-                      <span className="inline-block rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
-                        Occupato
-                      </span>
+                      <span className="status-pill status-busy">Occupato</span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 font-medium">{r.nome_cognome || '—'}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-stone-600">
+                  <td style={{ fontWeight: 600 }}>{r.nome_cognome || '—'}</td>
+                  <td style={{ fontFamily: 'monospace', fontSize: 13, color: '#64748b' }}>
                     {r.codice_accesso || '—'}
                   </td>
-                  <td className="no-print px-4 py-2.5 text-right">
+                  <td className="no-print" style={{ textAlign: 'right' }}>
                     {r.stato !== 'libero' && (
                       <button
                         type="button"
                         onClick={() => handleLiberaSlot(r)}
-                        className="rounded border border-stone-300 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                        className="btn btn-ghost"
+                        style={{ padding: '6px 12px', fontSize: 12 }}
                       >
                         Libera slot
                       </button>

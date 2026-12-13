@@ -187,7 +187,7 @@ export default function PaginaGenitori() {
       <header className="hero-card">
         <div>
           <span className="hero-badge">Ricevimento Genitori</span>
-          <h1 className="hero-title">Colloqui di Classe</h1>
+          <h1 className="hero-title">Colloqui generali 2D - Prof.sse Musmeci (italiano), Noci (tecnologia), Gandola (musica)</h1>
           <p className="hero-sub">
             Venerdì 18 dicembre · Fascia <strong>16:00 – 19:30</strong> · Durata{' '}
             <strong>10 minuti</strong> per colloquio

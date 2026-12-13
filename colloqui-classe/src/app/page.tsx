@@ -14,6 +14,7 @@ const STORAGE_KEY = 'codice_colloquio_18dic';
 export default function PaginaGenitori() {
   const [slots, setSlots] = useState<SlotColloquio[]>([]);
   const [loading, setLoading] = useState(true);
+  const [erroreConnessione, setErroreConnessione] = useState<string | null>(null);
   const [messaggio, setMessaggio] = useState<{ tipo: 'ok' | 'err'; testo: string } | null>(null);
 
   const [slotSelezionato, setSlotSelezionato] = useState<SlotColloquio | null>(null);
@@ -32,12 +33,23 @@ export default function PaginaGenitori() {
   const [modalitaSposta, setModalitaSposta] = useState(false);
 
   async function caricaSlots() {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      setErroreConnessione(
+        'Mancano le variabili NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY su Vercel.'
+      );
+      setLoading(false);
+      return;
+    }
+
     const { data, error } = await supabase
       .from('slot_colloqui')
       .select('id, inizio, fine, stato')
       .order('inizio', { ascending: true });
 
-    if (!error && data) {
+    if (error) {
+      setErroreConnessione(`Errore caricamento slot: ${error.message}`);
+    } else if (data) {
+      setErroreConnessione(null);
       setSlots(data as SlotColloquio[]);
     }
     setLoading(false);
@@ -158,7 +170,7 @@ export default function PaginaGenitori() {
     setModalitaSposta(false);
     setMessaggio({
       tipo: 'ok',
-      testo: `Orario aggiornato alle ${formatOra(data.inizio)} - ${formatOra(data.fine)}.`,
+      testo: `Orario aggiornato alle ${formatOra(data.inizio)} – ${formatOra(data.fine)}.`,
     });
     await cercaCodice(prenotazioneAttiva.codice_accesso, true);
     caricaSlots();
@@ -196,127 +208,165 @@ export default function PaginaGenitori() {
     setMessaggio({ tipo: 'ok', testo: `Codice ${codice} copiato negli appunti.` });
   }
 
+  const liberiCount = slots.filter((s) => s.stato === 'libero').length;
+  const occupatiCount = slots.filter((s) => s.stato !== 'libero').length;
+
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-4">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      {/* Header card */}
+      <header className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Colloqui di Classe</h1>
-          <p className="text-sm text-stone-600">
-            Venerdì 18 dicembre · Fascia 16:00 – 19:30 · Durata 10 minuti
+          <span className="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+            Ricevimento Genitori
+          </span>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Colloqui di Classe
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Venerdì 18 dicembre · Fascia <strong>16:00 – 19:30</strong> · Durata{' '}
+            <strong>10 minuti</strong> per colloquio
           </p>
         </div>
+
         <Link
           href="/docente"
-          className="rounded border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-100"
+          className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-200"
         >
-          Accesso docente
+          Area docente →
         </Link>
       </header>
 
+      {erroreConnessione && (
+        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-950">
+          {erroreConnessione}
+        </div>
+      )}
+
       {messaggio && (
         <div
-          className={`mb-6 rounded border px-4 py-3 text-sm font-medium ${
+          className={`mb-6 rounded-xl border p-4 text-sm font-medium shadow-sm ${
             messaggio.tipo === 'ok'
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-              : 'border-red-300 bg-red-50 text-red-900'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+              : 'border-red-300 bg-red-50 text-red-950'
           }`}
         >
           {messaggio.testo}
         </div>
       )}
 
+      {/* Conferma immediata con codice */}
       {appenaPrenotato && (
-        <section className="mb-6 rounded-lg border-2 border-emerald-600 bg-emerald-50 p-5">
-          <h2 className="text-lg font-bold text-emerald-950">Prenotazione confermata</h2>
-          <p className="mt-1 text-sm text-emerald-900">
-            <strong>{appenaPrenotato.nome}</strong> · Orario:{' '}
-            <strong>
-              {formatOra(appenaPrenotato.inizio)} – {formatOra(appenaPrenotato.fine)}
-            </strong>
-          </p>
-          <div className="mt-4 rounded border border-emerald-200 bg-white p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Segnati questo codice per modificare o cancellare in futuro
-            </p>
-            <div className="mt-1 flex items-center gap-3">
-              <span className="font-mono text-2xl font-bold tracking-widest text-stone-900">
-                {appenaPrenotato.codice}
-              </span>
-              <button
-                type="button"
-                onClick={() => copiaCodice(appenaPrenotato.codice)}
-                className="rounded bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700"
-              >
-                Copia codice
-              </button>
+        <section className="mb-6 rounded-2xl border-2 border-emerald-600 bg-emerald-50 p-6 shadow-sm">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                Conferma prenotazione
+              </p>
+              <h2 className="mt-1 text-xl font-bold text-slate-900">
+                {appenaPrenotato.nome} ·{' '}
+                <span className="text-emerald-800">
+                  {formatOra(appenaPrenotato.inizio)} – {formatOra(appenaPrenotato.fine)}
+                </span>
+              </h2>
             </div>
-            <p className="mt-2 text-xs text-stone-600">
-              Puoi spostare orario fino alle <strong>23:59 di giovedì 17 dicembre</strong>. Dopo tale
-              orario potrai solo cancellare la prenotazione.
-            </p>
+
+            <div className="rounded-xl border border-emerald-200 bg-white px-4 py-3">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Il tuo codice personale
+              </p>
+              <div className="mt-1 flex items-center gap-3">
+                <span className="font-mono text-2xl font-extrabold tracking-widest text-slate-900">
+                  {appenaPrenotato.codice}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copiaCodice(appenaPrenotato.codice)}
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700"
+                >
+                  Copia
+                </button>
+              </div>
+            </div>
           </div>
+
+          <p className="mt-4 text-xs leading-relaxed text-slate-700">
+            Segnati questo codice per rientrare e gestire la prenotazione: puoi{' '}
+            <strong>spostare l&apos;orario fino alle 23:59 di giovedì 17 dicembre</strong>; dopo tale
+            scadenza potrai solo <strong>cancellare</strong> in caso di imprevisto.
+          </p>
         </section>
       )}
 
-      <section className="mb-8 rounded-lg border border-stone-200 bg-white p-4">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-stone-700">
-          Hai già prenotato? Rientra con il tuo codice
-        </h2>
+      {/* Rientro con codice */}
+      <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Hai già prenotato? Gestisci orario o cancellazione
+            </h2>
+            <p className="text-xs text-slate-500">
+              Spostamento consentito fino alle 23:59 di giovedì 17 dicembre · Cancellazione sempre
+              disponibile
+            </p>
+          </div>
+        </div>
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
             cercaCodice(codiceInput);
           }}
-          className="mt-2 flex flex-wrap gap-2"
+          className="mt-4 flex flex-wrap gap-2.5"
         >
           <input
             type="text"
             value={codiceInput}
             onChange={(e) => setCodiceInput(e.target.value.toUpperCase())}
-            placeholder="Es. K7M9P2"
+            placeholder="Inserisci codice (es. K7M9P2)"
             maxLength={10}
-            className="w-44 rounded border border-stone-300 px-3 py-2 font-mono text-sm uppercase focus:border-stone-900 focus:outline-none"
+            className="w-52 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 font-mono text-sm font-semibold uppercase text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none"
           />
           <button
             type="submit"
-            className="rounded bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
+            className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
-            Verifica prenotazione
+            Verifica codice
           </button>
         </form>
 
         {prenotazioneAttiva && (
-          <div className="mt-4 rounded border border-stone-200 bg-stone-50 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold">
+                <p className="text-sm font-bold text-slate-900">
                   {prenotazioneAttiva.nome_cognome}{' '}
-                  <span className="ml-2 font-mono text-xs text-stone-500">
-                    ({prenotazioneAttiva.codice_accesso})
+                  <span className="ml-1.5 rounded bg-slate-200 px-2 py-0.5 font-mono text-xs text-slate-700">
+                    {prenotazioneAttiva.codice_accesso}
                   </span>
                 </p>
-                <p className="text-sm text-stone-700">
-                  Slot attuale:{' '}
-                  <strong>
+                <p className="mt-1 text-sm text-slate-700">
+                  Orario prenotato:{' '}
+                  <strong className="text-slate-900">
                     {formatOra(prenotazioneAttiva.inizio)} – {formatOra(prenotazioneAttiva.fine)}
                   </strong>
                 </p>
               </div>
+
               <div className="flex flex-wrap gap-2">
                 {prenotazioneAttiva.puo_spostare && (
                   <button
                     type="button"
                     onClick={() => setModalitaSposta((v) => !v)}
-                    className="rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                    className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
                   >
-                    {modalitaSposta ? 'Annulla modifica' : 'Sposta orario'}
+                    {modalitaSposta ? 'Chiudi modifica' : 'Sposta orario'}
                   </button>
                 )}
                 <button
                   type="button"
                   disabled={invioInCorso}
                   onClick={handleCancellaPrenotazione}
-                  className="rounded border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                  className="rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50"
                 >
                   Cancella prenotazione
                 </button>
@@ -324,16 +374,16 @@ export default function PaginaGenitori() {
             </div>
 
             {!prenotazioneAttiva.puo_spostare && (
-              <p className="mt-2 text-xs text-amber-800">
-                Il termine per spostare l&apos;orario (17 dicembre alle 23:59) è terminato: è
-                possibile solo cancellare la prenotazione in caso di imprevisto.
+              <p className="mt-3 rounded-lg bg-amber-100 px-3 py-2 text-xs font-medium text-amber-900">
+                Termine per spostare l&apos;orario (17 dicembre ore 23:59) superato: è possibile solo
+                cancellare la prenotazione.
               </p>
             )}
 
             {modalitaSposta && prenotazioneAttiva.puo_spostare && (
-              <div className="mt-4 border-t border-stone-200 pt-3">
-                <p className="mb-2 text-xs font-semibold text-stone-700">
-                  Clicca su uno slot VERDE per spostare la tua prenotazione:
+              <div className="mt-4 border-t border-slate-200 pt-4">
+                <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Seleziona un nuovo slot VERDE disponibile:
                 </p>
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7">
                   {slots.map((s) => {
@@ -344,10 +394,10 @@ export default function PaginaGenitori() {
                         type="button"
                         disabled={!libero || invioInCorso}
                         onClick={() => handleSpostaSlot(s)}
-                        className={`rounded px-2 py-2 text-xs font-semibold ${
+                        className={`rounded-xl px-2.5 py-2.5 text-xs font-bold transition ${
                           libero
-                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                            : 'cursor-not-allowed bg-red-600 text-white opacity-60'
+                            ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700'
+                            : 'cursor-not-allowed bg-red-600/80 text-white opacity-60'
                         }`}
                       >
                         {formatOra(s.inizio)}
@@ -361,14 +411,22 @@ export default function PaginaGenitori() {
         )}
       </section>
 
+      {/* Form prenotazione slot selezionato */}
       {slotSelezionato && (
-        <section className="mb-6 rounded-lg border-2 border-emerald-600 bg-white p-4">
-          <h2 className="text-base font-bold">
-            Prenota slot {formatOra(slotSelezionato.inizio)} – {formatOra(slotSelezionato.fine)}
+        <section className="mb-8 rounded-2xl border-2 border-emerald-600 bg-white p-6 shadow-md">
+          <h2 className="text-lg font-bold text-slate-900">
+            Prenota slot{' '}
+            <span className="text-emerald-700">
+              {formatOra(slotSelezionato.inizio)} – {formatOra(slotSelezionato.fine)}
+            </span>
           </h2>
-          <form onSubmit={handlePrenota} className="mt-3 flex flex-wrap items-end gap-3">
-            <div className="min-w-[220px] flex-1">
-              <label className="block text-xs font-semibold text-stone-700">
+          <p className="mt-1 text-xs text-slate-500">
+            È consentita una sola prenotazione per famiglia/codice.
+          </p>
+
+          <form onSubmit={handlePrenota} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
                 Nome e Cognome
               </label>
               <input
@@ -377,44 +435,63 @@ export default function PaginaGenitori() {
                 value={nomeCognome}
                 onChange={(e) => setNomeCognome(e.target.value)}
                 placeholder="Es. Maria Rossi"
-                className="mt-1 w-full rounded border border-stone-300 px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
               />
             </div>
-            <button
-              type="submit"
-              disabled={invioInCorso}
-              className="rounded bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-            >
-              {invioInCorso ? 'Salvataggio...' : 'Conferma prenotazione'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSlotSelezionato(null)}
-              className="rounded border border-stone-300 px-3 py-2 text-sm text-stone-700 hover:bg-stone-100"
-            >
-              Chiudi
-            </button>
+
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={invioInCorso}
+                className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {invioInCorso ? 'Salvataggio...' : 'Conferma'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSlotSelezionato(null)}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                Annulla
+              </button>
+            </div>
           </form>
         </section>
       )}
 
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">Orari disponibili</h2>
-          <div className="flex items-center gap-4 text-xs font-semibold">
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-3.5 w-3.5 rounded bg-emerald-600" /> Libero
+      {/* Griglia degli orari */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Orari del 18 dicembre</h2>
+            <p className="text-xs text-slate-500">
+              {liberiCount} liberi · {occupatiCount} occupati su {slots.length} slot totali
+            </p>
+          </div>
+
+          <div className="flex items-center gap-4 text-xs font-bold">
+            <span className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-800 border border-emerald-200">
+              <span className="inline-block h-3 w-3 rounded-full bg-emerald-600" /> Libero
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-3.5 w-3.5 rounded bg-red-600" /> Occupato
+            <span className="flex items-center gap-1.5 rounded-lg bg-red-50 px-2.5 py-1 text-red-800 border border-red-200">
+              <span className="inline-block h-3 w-3 rounded-full bg-red-600" /> Occupato
             </span>
           </div>
         </div>
 
         {loading ? (
-          <p className="text-sm text-stone-500">Caricamento orari...</p>
-        ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="h-20 animate-pulse rounded-xl bg-slate-200" />
+            ))}
+          </div>
+        ) : slots.length === 0 ? (
+          <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-600">
+            Nessuno slot trovato. Verifica che lo script SQL sia stato eseguito su Supabase e che le
+            variabili d&apos;ambiente siano configurate su Vercel.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {slots.map((slot) => {
               const isLibero = slot.stato === 'libero';
               return (
@@ -427,16 +504,16 @@ export default function PaginaGenitori() {
                     setAppenaPrenotato(null);
                     setSlotSelezionato(slot);
                   }}
-                  className={`flex flex-col items-center justify-center rounded-lg border px-3 py-3.5 text-center transition ${
+                  className={`flex flex-col items-center justify-center rounded-xl border px-3 py-4 text-center shadow-sm transition ${
                     isLibero
-                      ? 'border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.99]'
+                      ? 'border-emerald-700 bg-emerald-600 text-white hover:-translate-y-0.5 hover:bg-emerald-700 active:translate-y-0'
                       : 'cursor-not-allowed border-red-700 bg-red-600 text-white opacity-90'
                   }`}
                 >
-                  <span className="text-base font-bold">
+                  <span className="text-base font-extrabold tracking-tight">
                     {formatOra(slot.inizio)} – {formatOra(slot.fine)}
                   </span>
-                  <span className="mt-0.5 text-xs uppercase tracking-wider opacity-95">
+                  <span className="mt-1 rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
                     {isLibero ? 'Libero' : 'Occupato'}
                   </span>
                 </button>

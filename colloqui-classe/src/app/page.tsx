@@ -9,8 +9,6 @@ import {
   formatOra,
 } from '@/lib/supabase';
 
-const STORAGE_KEY = 'codice_colloquio_18dic';
-
 export default function PaginaGenitori() {
   const [slots, setSlots] = useState<SlotColloquio[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,12 +65,6 @@ export default function PaginaGenitori() {
   useEffect(() => {
     caricaSlots();
 
-    const salvato = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
-    if (salvato) {
-      setCodiceInput(salvato);
-      cercaCodice(salvato, true);
-    }
-
     const channel = supabase
       .channel('slots-realtime')
       .on(
@@ -111,24 +103,14 @@ export default function PaginaGenitori() {
       return;
     }
 
-    localStorage.setItem(STORAGE_KEY, data.codice_accesso);
-    setCodiceInput(data.codice_accesso);
     setAppenaPrenotato({
       codice: data.codice_accesso,
       nome: data.nome_cognome,
       inizio: data.inizio,
       fine: data.fine,
     });
-    setPrenotazioneAttiva({
-      prenotazione_id: data.prenotazione_id,
-      nome_cognome: data.nome_cognome,
-      codice_accesso: data.codice_accesso,
-      slot_id: data.slot_id,
-      inizio: data.inizio,
-      fine: data.fine,
-      puo_spostare: true,
-      limite_spostamento: '',
-    });
+    setPrenotazioneAttiva(null);
+    setModalitaSposta(false);
     setSlotSelezionato(null);
     setNomeCognome('');
     caricaSlots();
@@ -183,10 +165,10 @@ export default function PaginaGenitori() {
       return;
     }
 
-    localStorage.removeItem(STORAGE_KEY);
     setPrenotazioneAttiva(null);
     setAppenaPrenotato(null);
     setModalitaSposta(false);
+    setCodiceInput('');
     setMessaggio({ tipo: 'ok', testo: 'Prenotazione cancellata. Lo slot è ora nuovamente libero.' });
     caricaSlots();
   }

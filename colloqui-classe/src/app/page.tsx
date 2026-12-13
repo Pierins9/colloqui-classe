@@ -362,7 +362,7 @@ export default function PaginaGenitori() {
               {formatOra(slotSelezionato.inizio)} – {formatOra(slotSelezionato.fine)}
             </span>
           </h2>
-          <p className="card-desc">Inserisci Nome e Cognome (massimo uno slot per famiglia).</p>
+          <p className="card-desc">Inserisci Nome e Cognome dell'alunno (massimo uno slot per studente).</p>
 
           <form onSubmit={handlePrenota} className="form-row">
             <input
